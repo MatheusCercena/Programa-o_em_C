@@ -22,3 +22,9 @@ add_executable(DBTest
         src/DB.c
         src/DB.h
 )
+
+add_executable(BytecodeReader
+        src/BytecodeReader.c
+        src/BytecodeReader.h
+        src/BytecodeReaderTest.c
+)
