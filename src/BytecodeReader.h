@@ -20,6 +20,10 @@ typedef enum OpCode {
     SWAP,
     LOAD,
     STORE,
+    LLOAD,
+    LSTORE,
+    CALL,
+    RET,
     PRINT
 } OpCode;
 

@@ -7,14 +7,22 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+
+#define REGS_SIZE 8
 #define STACK_SIZE 256
+#define CALL_STACK_SIZE 64
+#define MEM_SIZE 1024
 
 static int running = 0;
 static int ip = 0;
 static int top = 0;
-static int* stack = NULL;
-static int* bytecode = NULL;
+static int call_stack_top = 0;
 
+static int* bytecode = NULL;
+static int* stack = NULL;
+static int* call_stack = NULL;
+static int* vm_memory = NULL;
+static int* locals = NULL;
 
 void push(const int val) {
     if (top >= STACK_SIZE) {
@@ -104,18 +112,59 @@ void print() {
     printf("%d\n", val);
 }
 
-void jump(const int nextIp) {
-    ip = nextIp;
+void jump() {
+    const int target = fetch();
+    ip = target;
 }
 
 void jumpIfEqual() {
-    const int val = peek();
-    printf("%d\n", val);
+    const int target = fetch();
+    const int b = pop();
+    const int a = pop();
+    if (a == b) ip = target;
 }
 
 void jumpIfLessThan() {
-    const int val = peek();
-    printf("%d\n", val);
+    const int target = fetch();
+    const int b = pop();
+    const int a = pop();
+    if (a < b) ip = target;
+}
+
+void store() {
+    const int address = pop();
+    const int value = pop();
+    vm_memory[address] = value;
+}
+
+void load() {
+    const int address = pop();
+    const int value = vm_memory[address];
+    push(value);
+}
+
+void storeLocal() {
+    const int pos = fetch();
+    const int value = pop();
+    locals[pos] = value;
+}
+
+void loadLocal() {
+    const int pos = fetch();
+    const int val = locals[pos];
+    push(val);
+}
+
+
+void call() {
+    const int function_address = fetch();
+    call_stack[call_stack_top] = ip;
+    ip = function_address;
+}
+
+void ret() {
+    ip = call_stack[call_stack_top];
+    call_stack_top--;
 }
 
 int execute(const OpCode op_code) {
@@ -148,15 +197,31 @@ int execute(const OpCode op_code) {
             duplicate();
             break;
         case JMP:
-            jump(fetch());
+            jump();
             break;
         case JEQ:
+            jumpIfEqual();
             break;
         case JLT:
+            jumpIfLessThan();
             break;
         case LOAD:
+            load();
             break;
         case STORE:
+            store();
+            break;
+        case LLOAD:
+            loadLocal();
+            break;
+        case LSTORE:
+            storeLocal();
+            break;
+        case CALL:
+            call();
+            break;
+        case RET:
+            ret();
             break;
         case HALT:
             halt();
@@ -169,10 +234,16 @@ int execute(const OpCode op_code) {
 void initialize(int* bytecode_) {
 
     stack = malloc(sizeof(int)*STACK_SIZE);
-    if (stack == NULL) {
-        fprintf(stderr, "Error: out of memory.\n");
-        exit(EXIT_FAILURE);
-    }
+    if (stack == NULL) goto OUT_OF_MEMOMRY;
+
+    call_stack = malloc(sizeof(int)*CALL_STACK_SIZE);
+    if (call_stack == NULL) goto OUT_OF_MEMOMRY;
+
+    vm_memory = malloc(sizeof(int)*MEM_SIZE);
+    if (vm_memory == NULL)  goto OUT_OF_MEMOMRY;
+
+    locals = malloc(sizeof(int)*REGS_SIZE);
+    if (locals == NULL)  goto OUT_OF_MEMOMRY;
 
     running = 1;
     bytecode = bytecode_;
@@ -184,5 +255,11 @@ void initialize(int* bytecode_) {
 
     running = 0;
     free(stack);
+
+    return;
+    OUT_OF_MEMOMRY:
+    fprintf(stderr, "Error: out of memory.\n");
+    exit(EXIT_FAILURE);
+
 }
 
